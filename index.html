@@ -46,7 +46,13 @@ button{font:inherit;color:inherit}
 .btn:hover{border-color:var(--ours)}
 .btn[aria-pressed=true]{background:var(--ours);border-color:var(--ours);color:#fff}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.frame .scrub{position:absolute;left:10px;right:10px;bottom:8px;width:auto;accent-color:var(--ours);opacity:.9}
+.frame .scrub{position:absolute;left:104px;right:12px;bottom:17px;width:auto;margin:0;accent-color:var(--ours);opacity:.9}
+.frame .ctl{position:absolute;left:10px;bottom:8px;display:flex;gap:6px;z-index:2}
+.frame .ctl button{width:40px;height:40px;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+  background:rgba(15,23,42,.78);color:#fff;transition:background .15s}
+.frame .ctl button:hover{background:var(--ours)}
+.frame .ctl button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.frame .ctl svg{width:18px;height:18px;fill:currentColor}
 .frame .loading{position:absolute;inset:0;display:grid;place-items:center;color:#cbd5e1}
 .cams{display:none;gap:6px;align-items:center}
 .cams.on{display:flex}
@@ -4556,6 +4562,30 @@ function renderGrid() {
 }
 
 /* ---------- stage ---------- */
+const ICON = {
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
+  restart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a7 7 0 1 1-6.93 8h2.03A5 5 0 1 0 12 7v3L7.5 6 12 2z"/></svg>',
+};
+// Play/pause and restart buttons on top of one screen; player = {isPlaying, setPlaying, restart}
+function controls(frame, player) {
+  const box = document.createElement("div"); box.className = "ctl";
+  const pp = document.createElement("button"), rs = document.createElement("button");
+  pp.type = rs.type = "button"; pp.className = "pp";
+  rs.innerHTML = ICON.restart; rs.title = "Restart (R)"; rs.setAttribute("aria-label", "Restart this episode");
+  pp.onclick = () => { player.setPlaying(!player.isPlaying()); refreshControls(); };
+  rs.onclick = () => { player.restart(); refreshControls(); };
+  pp.refresh = () => {
+    const on = player.isPlaying();
+    pp.innerHTML = on ? ICON.pause : ICON.play;
+    pp.title = on ? "Pause (Space)" : "Play (Space)";
+    pp.setAttribute("aria-label", on ? "Pause" : "Play");
+  };
+  pp.refresh();
+  box.append(pp, rs); frame.append(box);
+}
+function refreshControls() { document.querySelectorAll("#screens .ctl .pp").forEach(b => b.refresh()); }
+
 function screen(sel, tag, slot) {
   const c = clip(sel.policy, sel.path, sel.obj, sel.tool);
   const [cls, glyph, text] = outcomeText(c);
@@ -4569,9 +4599,11 @@ function screen(sel, tag, slot) {
     const scrub = document.createElement("input");
     scrub.type = "range"; scrub.min = 0; scrub.max = 1000; scrub.value = 0; scrub.className = "scrub";
     scrub.setAttribute("aria-label", "Position in the episode");
-    scrub.oninput = () => { v.setPlaying(false); v.seek(scrub.value / 1000); };
+    scrub.oninput = () => { v.setPlaying(false); v.seek(scrub.value / 1000); refreshControls(); };
     v.onFrame = (f, n) => { scrub.value = Math.round(1000 * f / Math.max(1, n - 1)); };
     frame.append(wait, scrub);
+    controls(frame, {isPlaying: () => v.playing, setPlaying: p => v.setPlaying(p),
+      restart: () => { v.setRate(state.slow ? 0.5 : 1); v.restart(); }});
     if (v.key === key) { wait.remove(); }
     else load3d(key, c.scene3d).then(data => {
       if (v.key === key) return;
@@ -4584,6 +4616,9 @@ function screen(sel, tag, slot) {
     v.playbackRate = state.slow ? 0.5 : 1;
     v.setAttribute("aria-label", `Video: ${toolName(sel.tool)} pushing the ${OBJECTS[sel.obj].toLowerCase()} along the ${PATHS[sel.path].toLowerCase()} path`);
     frame.append(v);
+    controls(frame, {isPlaying: () => !v.paused, setPlaying: p => { p ? v.play().catch(() => {}) : v.pause(); },
+      restart: () => { v.currentTime = 0; v.play().catch(() => {}); }});
+    v.onplay = v.onpause = refreshControls;
   } else {
     frame.innerHTML = `<div class="empty">${text}</div>`;
   }
@@ -4630,6 +4665,7 @@ function syncStart() {
   const vs = videos();
   vs.forEach(v => { v.currentTime = 0; v.playbackRate = state.slow ? 0.5 : 1; v.play().catch(() => {}); });
   shownViewers().forEach(v => { v.setRate(state.slow ? 0.5 : 1); v.restart(); });
+  refreshControls();
 }
 
 /* ---------- glue ---------- */
@@ -4680,6 +4716,7 @@ addEventListener("keydown", e => {
     const paused = vs.some(v => v.paused) || ws.some(w => !w.playing);
     vs.forEach(v => paused ? v.play() : v.pause());
     ws.forEach(w => w.setPlaying(paused));
+    refreshControls();
   }
 });
 

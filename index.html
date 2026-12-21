@@ -57,7 +57,18 @@ button{font:inherit;color:inherit}
 .cams{display:none;gap:6px;align-items:center}
 .cams.on{display:flex}
 .cams span{font-size:13px;color:var(--sub)}
-.hint{color:var(--faint);font-size:12.5px;margin-left:auto}
+.hint{color:var(--faint);font-size:12.5px;margin:-4px 0 0}
+.viewer{position:relative}
+.viewer .bar{position:absolute;top:10px;right:10px;z-index:3;justify-content:flex-end;gap:6px;max-width:calc(100% - 120px)}
+.viewer .bar .btn{background:rgba(15,23,42,.78);color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:999px;
+  padding:6px 11px;font-size:13px;line-height:1.2;transition:background .15s}
+.viewer .bar .btn:hover{background:var(--ours);border-color:var(--ours)}
+.viewer .bar .btn[aria-pressed=true]{background:var(--ours);border-color:#fff}
+.viewer .bar .btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.viewer .bar kbd{font:inherit;font-size:11px;opacity:.7;margin-left:2px}
+.viewer .cams{gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.viewer:has(.screens.two) .bar{max-width:calc(50% - 96px)} /* side by side: stay on the right replay */
+@media (max-width:980px){.viewer:has(.screens.two) .bar{max-width:calc(100% - 120px)}}
 .note{color:var(--sub);font-size:13px;margin:0;max-width:80ch}
 
 /* ---------- panel ---------- */
@@ -113,19 +124,20 @@ button{font:inherit;color:inherit}
       <p>Pick a tool, a path and an object. The policy sees the tool's shape as 64 surface points and remembers
          how the object has moved so far. It never sees which object it is pushing.</p>
     </header>
-    <div class="screens" id="screens"></div>
-    <div class="bar">
-      <button class="btn" id="replay" type="button">Replay <kbd>R</kbd></button>
-      <button class="btn" id="speed" type="button" aria-pressed="false">Half speed</button>
-      <button class="btn" id="pin" type="button" aria-pressed="false">Pin to compare <kbd>P</kbd></button>
-      <button class="btn" id="view3d" type="button" aria-pressed="false" hidden>3D view <kbd>3</kbd></button>
-      <span class="cams" id="cams"><span>Camera:</span>
-        <button class="btn" type="button" data-cam="video">As in the video</button>
-        <button class="btn" type="button" data-cam="top">From above</button>
-        <button class="btn" type="button" data-cam="side">From the side</button>
-        <button class="btn" type="button" id="ghost" aria-pressed="false">See-through arm</button></span>
-      <span class="hint">← → next tool · Space pause</span>
+    <div class="viewer">
+      <div class="screens" id="screens"></div>
+      <div class="bar" role="toolbar" aria-label="Replay options">
+        <button class="btn" id="speed" type="button" aria-pressed="false" title="Play at half speed">½ speed</button>
+        <button class="btn" id="pin" type="button" aria-pressed="false" title="Keep this replay and compare it with the next tool you pick (P)">Pin to compare <kbd>P</kbd></button>
+        <button class="btn" id="view3d" type="button" aria-pressed="false" hidden>3D view <kbd>3</kbd></button>
+        <span class="cams" id="cams" role="group" aria-label="Camera">
+          <button class="btn" type="button" data-cam="video" title="Camera as in the recorded video">Video angle</button>
+          <button class="btn" type="button" data-cam="top" title="Camera from above">Above</button>
+          <button class="btn" type="button" data-cam="side" title="Camera from the side">Side</button>
+          <button class="btn" type="button" id="ghost" aria-pressed="false" title="Make the arm see-through">See-through arm</button></span>
+      </div>
     </div>
+    <p class="hint">Drag to turn, scroll to zoom · ← → next tool · Space pause · R restart · P pin</p>
     <p class="note" id="note">Each video is one simulated episode, so it shows behaviour, not a success rate. The rate
        under it, where it exists, is the saved evaluation over 128 episodes of that tool on that kind of path.
        Success means the object stays within 2.5 cm of the path, passes all four checkpoints and comes to rest
@@ -4691,7 +4703,6 @@ function stepTool(d) {
   tiles.get(state.tool).scrollIntoView({block: "nearest"});
 }
 
-document.getElementById("replay").onclick = syncStart;
 document.getElementById("view3d").onclick = () => { state.view = state.view === "3d" ? "video" : "3d"; renderStage(); };
 document.getElementById("ghost").onclick = e => {
   state.ghost = !state.ghost; e.currentTarget.setAttribute("aria-pressed", String(state.ghost));
